@@ -1,12 +1,17 @@
 package com.life.life_backend.session;
 
 public record SessionCommand(long expectedVersion, String decisionId, String optionId, CharacterChanges changes,
-		Purchase purchase, Boolean step, String focusId, BudgetAction budgetAction) {
+		Purchase purchase, Boolean step, String focusId, BudgetAction budgetAction, Interaction interaction) {
 	public SessionCommand(long expectedVersion,String decisionId,String optionId,CharacterChanges changes,Purchase purchase,Boolean step,String focusId) {
-		this(expectedVersion,decisionId,optionId,changes,purchase,step,focusId,null);
+		this(expectedVersion,decisionId,optionId,changes,purchase,step,focusId,null,null);
 	}
-	static SessionCommand budget(long version,String action,String option) { return new SessionCommand(version,null,null,null,null,null,null,new BudgetAction(action,option)); }
+	static SessionCommand budget(long version,String action,String option) { return new SessionCommand(version,null,null,null,null,null,null,new BudgetAction(action,option),null); }
 	public record BudgetAction(String action,String optionId) { }
+
+	static SessionCommand interact(long version, String personId, String actionId) {
+		return new SessionCommand(version, null, null, null, null, null, null, null, new Interaction(personId, actionId));
+	}
+	public record Interaction(String personId, String actionId) { }
 	public SessionCommand(long expectedVersion,String decisionId,String optionId,CharacterChanges changes,Purchase purchase,Boolean step) {
 		this(expectedVersion,decisionId,optionId,changes,purchase,step,null);
 	}

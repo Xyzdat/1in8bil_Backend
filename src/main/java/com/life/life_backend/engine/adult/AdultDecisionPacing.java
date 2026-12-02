@@ -7,6 +7,7 @@ final class AdultDecisionPacing {
         var offers = new java.util.HashMap<Integer, java.util.Set<String>>();
         int last = w.sim.lastEvents().getOrDefault("#choice-last", -100);
         for (var s : w.stories) {
+            if (s.variables().containsKey(RelationshipInteractions.PLAYER_INITIATED)) continue;
             offers.computeIfAbsent(com.life.life_backend.engine.local.DecisionPacing.year(s.beganMonth()), k -> new java.util.HashSet<>()).add(s.id() + "-CHOICE");
             last = Math.max(last, s.beganMonth());
             if (s.stage().equals("COHABIT_CHOICE")) {

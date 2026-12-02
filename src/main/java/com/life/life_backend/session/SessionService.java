@@ -5,6 +5,7 @@ import com.life.life_backend.economy.SpendingService;
 import com.life.life_backend.engine.LifeEngine;
 import com.life.life_backend.engine.LifeState;
 import com.life.life_backend.engine.LocalLifeEngine;
+import com.life.life_backend.engine.adult.RelationshipInteractions;
 import com.life.life_backend.engine.onein8b.OneInEightBillionEngine;
 import com.life.life_backend.identity.GuestIdentity;
 import com.life.life_backend.web.ApiFailure;
@@ -133,6 +134,16 @@ class SessionService {
 	private LifeSession findSession(UUID ownerId, UUID sessionId) {
 		return sessions.findByIdAndOwnerId(sessionId, ownerId).orElseThrow(this::notFound);
 	}
+
+	@Transactional(readOnly = true)
+	RelationshipInteractions.Options relationshipOptions(UUID ownerId, UUID sessionId, String personId) {
+		var session = findSession(ownerId, sessionId);
+		if (!isLocal(session) || session.simulation() == null)
+			return RelationshipInteractions.unavailable(session.revision(), personId,
+					"Взаимодействия доступны в жизнях собственного пошагового движка.");
+		return RelationshipInteractions.options(session.checkpoint().state(), session.simulation(), session.adultState(),
+				session.localEconomy().budget(), session.revision(), personId);
+	}
 	@Transactional(readOnly = true)
 	com.life.life_backend.engine.adult.BudgetViews.Page budget(UUID ownerId,UUID sessionId,String section,String assetId) {
 		var session=findSession(ownerId,sessionId);
@@ -168,7 +179,9 @@ class SessionService {
 			return presentation.view(session).withBudgetAction(result.outcome());
 		}
 		var beforeHighlights=session.highlightFrame();
-		if (completeDepletedHealth(session,true)) {
+		if (command.interaction() != null) {
+			interact(session, requestKey, command.interaction());
+		} else if (completeDepletedHealth(session,true)) {
 			// Legacy zero-health saves end before any healing purchase/edit can resurrect them.
 		} else if (command.focusId() != null) {
 			changeFocus(session,command.focusId());
@@ -183,6 +196,13 @@ class SessionService {
 		session.updateHighlights(highlights,beforeHighlights);
 		actions.save(new SessionAction(sessionId, requestKey, command));
 		return presentation.view(session);
+	}
+
+	private void interact(LifeSession session, UUID requestKey, SessionCommand.Interaction interaction) {
+		if (!isLocal(session) || session.simulation() == null)
+			throw conflict("INTERACTIONS_UNSUPPORTED", "Взаимодействия доступны в жизнях собственного пошагового движка.");
+		session.applyAdult(adultEngine.interact(session.localEconomy(), session.simulation(), requestKey,
+				interaction.personId(), interaction.actionId()));
 	}
 
 	private boolean completeDepletedHealth(LifeSession session, boolean incrementVersion) {

@@ -1,5 +1,9 @@
 # Интеграция игрового экрана
 
+## Действия с близкими — контракт 0.12.0
+
+GET и POST по адресу `/api/v1/sessions/{sessionId}/relationships/{personId}/interactions` позволяют узнать и выполнить подходящее действие для выбранного близкого. Построение списка, цена и последствия рассчитываются сервером. Варианты обновляются при изменении версии сессии. [Правила и пример подключения](relationship-interactions.md).
+
 ## Доходы и расходы — контракт 0.11.0
 
 Добавлены GET `/api/v1/sessions/{sessionId}/budget/{section}` для `income`, `expenses`, `jobs`, `side-jobs`, `businesses`, `strategies`, `assets`; предпросмотр продажи `/budget/assets/{assetId}/sale-preview`; команды POST `/budget/actions`. Все изменения используют прежние cookie, expectedVersion и Idempotency-Key. Ответ команды — полный Session с nullable `budgetAction` (APPLIED/DECLINED); отказ не меняет версию жизни. Пока ожидается сюжетный выбор, финансовые изменения заблокированы. В операциях добавлены sourceId/categoryId/relatedId, приобретения могут иметь статус SOLD. Прежние маршруты покупок сохраняются. Frontend не изменён. Контракт, примеры, ограничения и порядок подключения: [budget-management.md](budget-management.md).

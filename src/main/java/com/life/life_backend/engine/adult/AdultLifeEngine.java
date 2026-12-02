@@ -135,6 +135,16 @@ public class AdultLifeEngine {
         return new ManagementResult(outcome,transition(w));
     }
     public record ManagementResult(BudgetOutcome outcome,Transition transition) { }
+
+    public Transition interact(SpendingService.LocalContext context, LocalSimulation sim, UUID requestKey,
+                               String personId, String actionId) {
+        var options = RelationshipInteractions.options(context.state(), sim, context.adult(), context.budget(),
+                context.version(), personId);
+        var option = RelationshipInteractions.requireOption(options, actionId);
+        var world = sim.month() >= 216 ? world(context.state(), sim, context.adult(), context.budget(), context.location()) : null;
+        if (world != null) sim = world.sim;
+        return RelationshipInteractions.apply(context.state(), sim, context.budget(), world, catalog, requestKey, personId, option);
+    }
     private boolean eligible(AdultStoryCatalog.Definition d,AdultWorld w) {
         if(!AdultConditions.test(d.condition(),w))return false;
         if(d.participant()!=null&&!Set.of("new-partner","friend").contains(d.participant())&&AdultConditions.participant(d.participant(),w)==null)return false;

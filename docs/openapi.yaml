@@ -1,13 +1,54 @@
 openapi: 3.1.0
 info:
   title: Life Backend API
-  version: 0.11.0
+  version: 0.12.0
   description: Локальные сохранения и жизни, сгенерированные 1in8b Engine. Новые локальные жизни поддерживают сохраняемый фокус года с влиянием на вероятности и постепенными эффектами; docs/year-focus.md. Важность событий и предпросмотр выбора описаны в docs/event-presentation.md.
 servers:
   - url: /
 security:
   - guestCookie: []
 paths:
+  /api/v1/sessions/{sessionId}/relationships/{personId}/interactions:
+    parameters:
+      - { $ref: '#/components/parameters/SessionId' }
+      - name: personId
+        in: path
+        required: true
+        description: ID человека из simulation.family.
+        schema: { type: string }
+    get:
+      operationId: getRelationshipInteractions
+      description: Возвращает до двух подходящих вариантов для одного близкого. Учитывает близость, доверие, текущий контакт, конфликт партнёров, возраст, баланс и период ожидания. Чтение не изменяет сессию.
+      responses:
+        '200':
+          description: Варианты с версией состояния либо пустой список и причина недоступности.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelationshipInteractions' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: applyRelationshipInteraction
+      description: Применяет выбранный вариант без продвижения времени. Сервер повторно проверяет доступность и рассчитывает эффекты и цену. Повтор того же ключа и запроса возвращает актуальную сессию без повторного применения.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, actionId]
+              properties:
+                expectedVersion: { type: integer, format: int64, minimum: 1 }
+                actionId: { type: string, minLength: 1, maxLength: 40 }
+            example: { expectedVersion: 12, actionId: spend-time }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   "/api/v1/sessions/{sessionId}/budget/income":
     get:
       operationId: "getBudgetIncomePage"
@@ -478,6 +519,41 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    RelationshipInteractions:
+      type: object
+      required: [version, personId, available, reason, options]
+      properties:
+        version: { type: integer, format: int64, minimum: 1 }
+        personId: { type: string }
+        available: { type: boolean }
+        reason: { type: [string, 'null'] }
+        options:
+          type: array
+          maxItems: 2
+          items: { $ref: '#/components/schemas/RelationshipInteractionOption' }
+    RelationshipInteractionOption:
+      type: object
+      required: [id, label, description, cost, currency, deferred, effects]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        description: { type: string }
+        cost: { type: number, minimum: 0, description: Цена в игровых рублях. }
+        currency: { type: string, const: RUB }
+        deferred:
+          type: boolean
+          description: Для сообщения при разрыве связи реакция появится в летописи после игровых шагов. Немедленные эффекты равны нулю.
+        effects:
+          type: object
+          description: Изменения при выполнении в текущей версии с учётом границ характеристик. Изменения близости и доверия относятся к выбранному человеку.
+          required: [closeness, trust, happiness, relationships, partnerSatisfaction, partnerConflict]
+          properties:
+            closeness: { type: integer }
+            trust: { type: integer }
+            happiness: { type: integer }
+            relationships: { type: integer }
+            partnerSatisfaction: { type: integer }
+            partnerConflict: { type: integer }
     SupportedCountry:
       type: string
       description: ISO3 страны собственного движка. Отсутствующее поле при генерации означает взвешенный случайный выбор; неизвестный код возвращает 400 INVALID_COUNTRY.
